@@ -19,12 +19,15 @@ X_train, X_test, y_train, y_test = train_test_split(
     X, y, test_size=0.2, stratify=y, random_state=17
 )
 
+# class_weight is left at None on purpose: "balanced" up-weights phishing ~4.7x
+# relative to benign, which turned plain homepages like google.com (76% benign
+# in the data) into "phishing". Real traffic is mostly benign, so the data's
+# own class prior is the right one for a scanner.
 dt = RandomForestClassifier(
     n_estimators=100,
     random_state=17,
-    class_weight="balanced",
+    min_samples_leaf=2,   # leaves need 2+ rows: less overfitting to single noisy labels
     n_jobs=-1,
-
 )
 dt.fit(X_train, y_train)
 
@@ -43,4 +46,3 @@ X_test.to_csv(_MODELS / "X_url_test.csv", index=True)
 y_test.to_csv(_MODELS / "y_url_test.csv", index=True)
 
 print("\nSaved: rf_url_seed1.pkl, X_url_test.csv, y_url_test.csv")
-

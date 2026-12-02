@@ -1,40 +1,51 @@
 import { useState } from 'react';
-import {
-  View,
-  Text,
-  Pressable,
-  StyleSheet,
-} from 'react-native';
-
+import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import QrGlyph from '../components/QrGlyph';
+import { Colors, FontSize, Radius, Spacing } from '../theme/appTheme';
+
+const FRAME_SIZE = 260;
+const CORNER_SIZE = 36;
+const CORNER_WIDTH = 5;
 
 export default function ScannerScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
 
   const [permission, requestPermission] = useCameraPermissions();
   const [scanned, setScanned] = useState(false);
 
   if (!permission) {
-    return <View />;
+    return <View style={styles.camera} />;
   }
 
   if (!permission.granted) {
     return (
-      <View style={styles.permissionContainer}>
-        <Text style={styles.text}>
-          Camera permission is required to scan QR codes.
+      <SafeAreaView style={styles.permissionContainer}>
+        <View style={styles.permissionTile}>
+          <QrGlyph size={64} color={Colors.primary} />
+        </View>
+
+        <Text style={styles.permissionTitle}>Camera access needed</Text>
+        <Text style={styles.permissionText}>
+          SafeQR uses your camera only to read QR codes.
         </Text>
 
         <Pressable
-          style={styles.button}
+          style={({ pressed }) => [styles.primaryButton, pressed && styles.primaryButtonPressed]}
           onPress={requestPermission}
         >
-          <Text style={styles.buttonText}>
-            Grant Camera Permission
-          </Text>
+          <Text style={styles.primaryButtonText}>Allow Camera</Text>
         </Pressable>
-      </View>
+
+        <Pressable onPress={() => router.back()}>
+          <Text style={styles.linkText}>Not now</Text>
+        </Pressable>
+      </SafeAreaView>
     );
   }
 
@@ -50,100 +61,198 @@ export default function ScannerScreen() {
   }
 
   return (
-    <View style={styles.container}>
+    <View style={styles.camera}>
+      <StatusBar style="light" />
+
       <CameraView
         style={StyleSheet.absoluteFill}
         facing="back"
         barcodeScannerSettings={{
-            barcodeTypes: ['qr'],
+          barcodeTypes: ['qr'],
         }}
         onBarcodeScanned={scanned ? undefined : handleBarcodeScanned}
-        />
+      />
 
-      <View style={styles.overlay}>
-        <Text style={styles.title}>
-          Scan a QR Code
-        </Text>
+      {/* Dimmed overlay with a clear square window in the middle. */}
+      <View style={StyleSheet.absoluteFill}>
+        <View style={[styles.dim, styles.top, { paddingTop: insets.top + Spacing.lg }]}>
+          <Text style={styles.title}>Scan a QR code</Text>
+          <Text style={styles.instruction}>Fit the code inside the frame</Text>
+        </View>
 
-        <View style={styles.scanArea} />
+        <View style={styles.middleRow}>
+          <View style={styles.dim} />
+          <View style={styles.frame}>
+            <View style={[styles.corner, styles.topLeft]} />
+            <View style={[styles.corner, styles.topRight]} />
+            <View style={[styles.corner, styles.bottomLeft]} />
+            <View style={[styles.corner, styles.bottomRight]} />
+          </View>
+          <View style={styles.dim} />
+        </View>
 
-        <Text style={styles.instruction}>
-          Position the QR code inside the square
-        </Text>
-
-        <Pressable
-          style={styles.backButton}
-          onPress={() => router.back()}
-        >
-          <Text style={styles.buttonText}>
-            Cancel
-          </Text>
-        </Pressable>
+        <View style={[styles.dim, styles.bottom, { paddingBottom: insets.bottom + Spacing.xl }]}>
+          <Pressable
+            style={({ pressed }) => [styles.cancelButton, pressed && styles.cancelButtonPressed]}
+            onPress={() => router.back()}
+          >
+            <Text style={styles.cancelText}>Cancel</Text>
+          </Pressable>
+        </View>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  camera: {
     flex: 1,
     backgroundColor: 'black',
   },
 
-  overlay: {
+  dim: {
     flex: 1,
+    backgroundColor: Colors.cameraOverlay,
+  },
+
+  top: {
     alignItems: 'center',
-    justifyContent: 'space-around',
-    paddingVertical: 60,
+    justifyContent: 'flex-end',
+    paddingBottom: Spacing.lg,
+    gap: Spacing.xs,
+  },
+
+  middleRow: {
+    flexDirection: 'row',
+    height: FRAME_SIZE,
+  },
+
+  frame: {
+    width: FRAME_SIZE,
+    height: FRAME_SIZE,
+  },
+
+  bottom: {
+    alignItems: 'center',
+    justifyContent: 'flex-end',
   },
 
   title: {
     color: 'white',
-    fontSize: 26,
-    fontWeight: 'bold',
-  },
-
-  scanArea: {
-    width: 260,
-    height: 260,
-    borderWidth: 3,
-    borderColor: '#00FF88',
-    borderRadius: 20,
+    fontSize: FontSize.SecondaryHeading,
+    fontWeight: '700',
   },
 
   instruction: {
-    color: 'white',
-    fontSize: 16,
+    color: 'rgba(255, 255, 255, 0.8)',
+    fontSize: FontSize.SecondaryText,
   },
 
-  backButton: {
-    backgroundColor: '#007AFF',
-    paddingHorizontal: 35,
+  corner: {
+    position: 'absolute',
+    width: CORNER_SIZE,
+    height: CORNER_SIZE,
+    borderColor: Colors.scanFrame,
+  },
+
+  topLeft: {
+    top: 0,
+    left: 0,
+    borderTopWidth: CORNER_WIDTH,
+    borderLeftWidth: CORNER_WIDTH,
+    borderTopLeftRadius: Radius.md,
+  },
+
+  topRight: {
+    top: 0,
+    right: 0,
+    borderTopWidth: CORNER_WIDTH,
+    borderRightWidth: CORNER_WIDTH,
+    borderTopRightRadius: Radius.md,
+  },
+
+  bottomLeft: {
+    bottom: 0,
+    left: 0,
+    borderBottomWidth: CORNER_WIDTH,
+    borderLeftWidth: CORNER_WIDTH,
+    borderBottomLeftRadius: Radius.md,
+  },
+
+  bottomRight: {
+    bottom: 0,
+    right: 0,
+    borderBottomWidth: CORNER_WIDTH,
+    borderRightWidth: CORNER_WIDTH,
+    borderBottomRightRadius: Radius.md,
+  },
+
+  cancelButton: {
+    paddingHorizontal: Spacing.xl,
     paddingVertical: 14,
-    borderRadius: 10,
+    borderRadius: Radius.pill,
+    backgroundColor: 'rgba(255, 255, 255, 0.18)',
   },
 
-  button: {
-    backgroundColor: '#007AFF',
-    padding: 15,
-    borderRadius: 10,
+  cancelButtonPressed: {
+    backgroundColor: 'rgba(255, 255, 255, 0.3)',
   },
 
-  buttonText: {
+  cancelText: {
     color: 'white',
-    fontWeight: 'bold',
+    fontSize: FontSize.PrimaryText,
+    fontWeight: '600',
   },
 
   permissionContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 20,
-    gap: 20,
+    padding: Spacing.lg,
+    gap: Spacing.md,
+    backgroundColor: Colors.background,
   },
 
-  text: {
-    fontSize: 18,
+  permissionTile: {
+    padding: Spacing.lg,
+    borderRadius: Radius.lg,
+    backgroundColor: Colors.primarySoft,
+  },
+
+  permissionTitle: {
+    fontSize: FontSize.SecondaryHeading,
+    fontWeight: '700',
+    color: Colors.text,
+  },
+
+  permissionText: {
+    fontSize: FontSize.PrimaryText,
+    color: Colors.textMuted,
     textAlign: 'center',
+    marginBottom: Spacing.sm,
+  },
+
+  primaryButton: {
+    alignSelf: 'stretch',
+    backgroundColor: Colors.primary,
+    paddingVertical: 18,
+    borderRadius: Radius.md,
+    alignItems: 'center',
+  },
+
+  primaryButtonPressed: {
+    backgroundColor: Colors.primaryPressed,
+  },
+
+  primaryButtonText: {
+    color: Colors.textOnPrimary,
+    fontSize: FontSize.PrimaryText,
+    fontWeight: '700',
+  },
+
+  linkText: {
+    color: Colors.primary,
+    fontSize: FontSize.PrimaryText,
+    padding: Spacing.sm,
   },
 });

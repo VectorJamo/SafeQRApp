@@ -1,2 +1,4 @@
 models/rf_url_seed1.pkl
 models/rf_url_seed2.pkl
+dataset/
+dataset/URL_Dataset_Processed.csv

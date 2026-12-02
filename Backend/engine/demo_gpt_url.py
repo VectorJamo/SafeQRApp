@@ -26,6 +26,8 @@ from openai import OpenAI
 from sklearn.tree import _tree
 import requests
 
+from processing.feature_extractor import canonicalize_url, url_to_dataframe
+
 
 # ── Paths ─────────────────────────────────────────────────────────────────────
 _HERE     = Path(__file__).resolve().parent          # engine/
@@ -327,14 +329,12 @@ def call_llm(client, pred1, conf1, path1, pred2, conf2, path2, neighbours=None):
 
 
 def parse_llm_category(text):
+    # \W* also skips markdown the LLM may add, e.g. "**Most likely URL category:** Benign"
     match = re.search(
-        r"Most likely URL category:\s*([A-Za-z]+)",
-        text,
+        r"Most likely URL category:\W*([A-Za-z]+)",
+        text or "",
         re.IGNORECASE
     )
-
-    print("TEST!")
-    print(f'-----------------------{match.group(1)}-------------------')
 
     if match:
         raw = match.group(1).strip().lower()
@@ -657,6 +657,8 @@ def main():
 
     parser.add_argument("--rag", action="store_true")
     parser.add_argument("--k", type=int, default=4)
+    parser.add_argument("--url", default="https://www.google.com/",
+                        help="URL to classify (default: %(default)s)")
 
     args = parser.parse_args()
 
@@ -664,17 +666,11 @@ def main():
 
     client, model1, model2, feature_names, q1, q3 = load_resources()
 
-    # Your custom URL feature example
-    custom_df = pd.DataFrame([
-        {
-            'url_length': 23, 'hostname_length': 6, 'path_length': 16, 'num_subdirectories': 3, 'num_digits': 0, 
-            'num_letters': 17, 'num_special_chars': 6, 'num_dots': 2, 'num_hyphens': 0, 'num_underscores': 0, 'num_at': 0, 
-            'num_question': 0, 'num_equal': 0, 'num_percent': 0, 'num_tokens': 4, 'avg_token_length': np.float64(4.5), 
-            'longest_token_length': 6, 'has_login': 0, 'has_verify': 0, 'has_update': 0, 'has_secure': 0, 'has_account': 0, 
-            'has_bank': 0, 'has_paypal': 0, 'has_signin': 0, 'has_free': 0, 'has_bonus': 0, 'has_ip_address': 0, 'has_https': 1, 
-            'tld_length': 4, 'num_subdomains': 1, 'url_entropy': 3.642489673166126
-        }
-    ])
+    # Features come from the same extractor that built the training data, so a
+    # typed URL is described exactly like the URLs the forests learned from.
+    print(f"  URL       : {args.url}")
+    print(f"  canonical : {canonicalize_url(args.url)}")
+    custom_df = url_to_dataframe(args.url, feature_names)
 
     result = run_custom_demo(
         client,

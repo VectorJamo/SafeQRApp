@@ -21,10 +21,11 @@ train_idx = X_all.index.difference(X_test.index)
 X_train = X_all.loc[train_idx]
 y_train = y_all.loc[train_idx]
 
+# Same settings as rf_classifier_1.py -- see the note there on class_weight.
 dt = RandomForestClassifier(
     n_estimators=100,
     random_state=17,
-    class_weight="balanced",
+    min_samples_leaf=2,
     n_jobs=-1,
 )
 dt.fit(X_train, y_train)
